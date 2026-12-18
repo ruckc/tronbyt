@@ -1,0 +1,5 @@
+# Overrides for the env-tronbyt deployment (tronbyt.ruck.io)
+hostname: tronbyt.ruck.io
+exposure:
+  enabled: true
+  visibility: public

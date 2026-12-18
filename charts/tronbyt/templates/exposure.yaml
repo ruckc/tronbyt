@@ -1,0 +1,13 @@
+{{- if .Values.exposure.enabled }}
+apiVersion: enzarb.dev/v1alpha1
+kind: Exposure
+metadata:
+  name: {{ include "tronbyt.fullname" . }}
+  labels: {{- include "tronbyt.labels" . | nindent 4 }}
+spec:
+  service: {{ include "tronbyt.fullname" . }}
+  port: 80
+  visibility: {{ .Values.exposure.visibility }}
+  hosts:
+    - {{ .Values.hostname }}
+{{- end }}

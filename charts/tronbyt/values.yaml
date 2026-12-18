@@ -1,0 +1,57 @@
+image:
+  repository: ghcr.io/tronbyt/server
+  # Defaults to .Chart.AppVersion
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+# Public hostname. The Exposure CRD publishes it via enzarb (CNAME to *.enzarb.dev, TLS terminated there).
+hostname: tronbyt.ruck.io
+
+exposure:
+  enabled: true
+  # public | enzarb_users | owner. Devices must reach the server without auth, so keep public.
+  visibility: public
+
+# Container environment (see upstream internal/config/config.go)
+env:
+  PRODUCTION: "true"
+  LOG_LEVEL: INFO
+  # The first user can always register; after that registration is closed.
+  ENABLE_USER_REGISTRATION: "false"
+  SINGLE_USER_AUTO_LOGIN: "false"
+  # Do not let pixlet apps make HTTP requests into the cluster network.
+  PIXLET_HTTP_BLOCK_PRIVATE_IPS: "true"
+  TZ: America/New_York
+
+# Extra env vars from an existing secret (e.g. GITHUB_TOKEN). Name of a Secret in the namespace, or "".
+envFromSecret: ""
+
+persistence:
+  size: 5Gi
+  storageClass: ""
+  accessMode: ReadWriteOnce
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: "1"
+    memory: 1Gi
+    ephemeral-storage: 1Gi
+
+podSecurityContext:
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+  runAsNonRoot: true
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
