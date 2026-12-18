@@ -8,13 +8,21 @@ Helm deployment of [Tronbyt server](https://github.com/tronbyt/server), a self-h
 | --- | --- |
 | `charts/tronbyt/` | Helm chart: Deployment, Service, PVC (SQLite + apps cache), enzarb `Exposure` |
 | `values/env-tronbyt.yaml` | Overrides for this environment |
-| `deploy.sh` | `helm upgrade --install` into `env-tronbyt` using the `tronbyt` kube context |
+| `mise.toml` | Pinned helm/kubectl CLIs and the deploy/ops tasks |
 
 ## Deploy
 
+Tools come from [mise](https://mise.jdx.dev): `mise install` installs the pinned helm and kubectl.
+
 ```sh
-./deploy.sh                       # install / upgrade
-./deploy.sh --set image.tag=2.7.1 # bump the server version
+mise tasks                               # list tasks
+mise run lint                            # helm lint
+mise run diff                            # server-side dry run of an upgrade
+mise run deploy                          # install / upgrade in env-tronbyt
+mise run deploy --set image.tag=2.7.1    # bump the server version
+mise run status                          # release, pod, exposure/DNS state
+mise run logs                            # follow server logs
+mise run restart                         # restart the pod (e.g. after egress changes)
 ```
 
 ## Notes
