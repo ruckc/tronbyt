@@ -55,3 +55,22 @@ securityContext:
   readOnlyRootFilesystem: true
   capabilities:
     drop: ["ALL"]
+
+# Persistent pixlet cache. Apps that store state in the cache (e.g. claude_usage's
+# rotated OAuth refresh token) lose it on every server restart with the default in-memory cache.
+redis:
+  enabled: false
+  image:
+    repository: docker.io/valkey/valkey
+    tag: "8.1-alpine"
+  persistence:
+    size: 1Gi
+    storageClass: ""
+  resources:
+    requests:
+      cpu: 25m
+      memory: 32Mi
+    limits:
+      cpu: 250m
+      memory: 128Mi
+      ephemeral-storage: 64Mi

@@ -1,0 +1,9 @@
+---
+id: claude-usage
+name: Claude Usage
+summary: Claude plan usage limits
+desc: Shows your Claude Pro/Max subscription usage (5-hour session and weekly limits) with time until each resets.
+author: ruckc
+category: technology
+tags: [claude, ai, usage]
+recommendedInterval: 5

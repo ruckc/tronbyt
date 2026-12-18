@@ -1,4 +1,5 @@
 [tools]
+"github:tronbyt/pixlet" = "0.56.0"
 helm = "4.3.3"
 kubectl = "1.37.4"
 
@@ -39,3 +40,18 @@ run = "kubectl --context $KUBE_CONTEXT -n $NAMESPACE logs deploy/$RELEASE -f --t
 [tasks.restart]
 description = "Restart the server pod (e.g. after egress changes)"
 run = "kubectl --context $KUBE_CONTEXT -n $NAMESPACE rollout restart deploy/$RELEASE && kubectl --context $KUBE_CONTEXT -n $NAMESPACE rollout status deploy/$RELEASE --timeout 5m"
+
+[tasks."app:check"]
+description = "pixlet check the Claude usage app"
+dir = "apps/claude_usage"
+run = "pixlet check claude_usage.star"
+
+[tasks."app:preview"]
+description = "Render the Claude usage app with demo data to apps/claude_usage/preview.gif"
+dir = "apps/claude_usage"
+run = "pixlet render claude_usage.star demo=true --format gif -m 8 -o preview.gif"
+
+[tasks."app:serve"]
+description = "Live-serve the Claude usage app for development"
+dir = "apps/claude_usage"
+run = "pixlet serve claude_usage.star"

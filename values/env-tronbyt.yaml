@@ -3,3 +3,8 @@ hostname: tronbyt.ruck.io
 exposure:
   enabled: true
   visibility: public
+# Persistent pixlet cache (needed by apps/claude_usage token rotation)
+redis:
+  enabled: true
+# Optional Secret with extra env (GITHUB_TOKEN to clone the private ruckc/tronbyt custom apps repo)
+envFromSecret: tronbyt-env
