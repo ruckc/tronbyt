@@ -29,7 +29,6 @@ TOKEN_URL = "https://api.anthropic.com/v1/oauth/token"
 USAGE_URL = "https://api.anthropic.com/api/oauth/usage"
 CLIENT_ID = "9d1c250a-e61b-44d9-88ed-5944d1962f5e"  # Claude Code OAuth client
 
-CLAUDE_ORANGE = "#D97757"
 DIM = "#777777"
 FONT = "tom-thumb"
 
@@ -42,12 +41,17 @@ def demo_usage():
     def window(p, d):
         return {"utilization": p, "resets_at": (time.now() + time.parse_duration(d)).format("2006-01-02T15:04:05Z07:00")}
 
+    # 5h: 42% used, 56% of the window gone (under pace).
+    # 7d: 78% used, 54% of the window gone (over pace).
     return {"five_hour": window(42.0, "2h13m30s"), "seven_day": window(78.0, "76h30m")}
 
 def main(config):
     # demo=true renders sample data (used for previews and local testing).
     if config.bool("demo", False):
-        return render_usage(demo_usage())
+        usage = demo_usage()
+        if config.bool("demo_no_5h", False):
+            usage["five_hour"] = None
+        return render_usage(usage)
 
     configured = (config.str("refresh_token", "") or "").strip()
     if not configured:
@@ -110,23 +114,47 @@ def access_token(key, configured):
     cache.set(key + ":access", body["access_token"], ttl_seconds = max(60, expires_in - 300))
     return body["access_token"]
 
-def pct(window):
-    if window == None or window.get("utilization") == None:
+# Window lengths, used to work out how much of each window has elapsed.
+WINDOWS = [
+    ("5h", "five_hour", 5 * 3600),
+    ("7d", "seven_day", 7 * 24 * 3600),
+]
+
+# How far over the even-pace line (in percentage points) counts as "a bit"
+# over (yellow) vs "well" over (red).
+PACE_WARN = 5
+PACE_BAD = 15
+
+GREEN = "#34C759"
+YELLOW = "#FFCC00"
+RED = "#FF3B30"
+BAR_BG = "#262626"
+BAR_WIDTH = 35
+
+def window_stats(window, length_s):
+    """Returns {pct, expected, left_s} or None when the window isn't active.
+
+    expected is the utilization you'd be at by now if you used the window
+    evenly from start to reset (the "pace" line).
+    """
+    if window == None or window.get("utilization") == None or not window.get("resets_at"):
         return None
-    return float(window["utilization"])
+    p = min(100.0, max(0.0, float(window["utilization"])))
+    left_s = (time.parse_time(window["resets_at"]) - time.now()).seconds
+    left_s = min(float(length_s), max(0.0, left_s))
+    expected = 100.0 * (length_s - left_s) / length_s
+    return {"pct": p, "expected": expected, "left_s": left_s}
 
-def bar_color(p):
-    if p >= 90:
-        return "#FF3B30"
-    if p >= 70:
-        return "#FFCC00"
-    return "#34C759"
+def pace_color(s):
+    over = s["pct"] - s["expected"]
+    if s["pct"] >= 95 or over > PACE_BAD:
+        return RED
+    if over > PACE_WARN:
+        return YELLOW
+    return GREEN
 
-def until(window):
-    if window == None or not window.get("resets_at"):
-        return ""
-    d = time.parse_time(window["resets_at"]) - time.now()
-    mins = int(d.minutes)
+def fmt_left(left_s):
+    mins = int(left_s // 60)
     if mins <= 0:
         return "now"
     if mins < 60:
@@ -137,60 +165,84 @@ def until(window):
         return "%dh%s%dm" % (hours, "0" if m < 10 else "", m)
     return "%dd%dh" % (hours // 24, hours % 24)
 
-def usage_row(label, window):
-    p = pct(window)
-    if p == None:
-        return render.Row(children = [
-            render.Text(label, font = FONT, color = DIM),
-            render.Text(" n/a", font = FONT, color = DIM),
-        ])
-    p = min(100.0, max(0.0, p))
-    width = 30
-    filled = int(math.round(width * p / 100.0))
+def fmt_pace(s):
+    """Signed points vs the even-pace line: +12 = 12 points ahead of pace (over-consuming)."""
+    over = int(math.round(s["pct"] - s["expected"]))
+    if over > 0:
+        return "+%d" % over
+    return "%d" % over
+
+def bar(s, color):
+    filled = int(math.round(BAR_WIDTH * s["pct"] / 100.0))
+    tick = min(BAR_WIDTH - 1, int(math.round(BAR_WIDTH * s["expected"] / 100.0)))
+    layers = [render.Padding(pad = (0, 1, 0, 0), child = render.Box(width = BAR_WIDTH, height = 4, color = BAR_BG))]
+    if filled > 0:
+        layers.append(render.Padding(pad = (0, 1, 0, 0), child = render.Box(width = filled, height = 4, color = color)))
+
+    # White tick = where usage would be on an even pace.
+    layers.append(render.Padding(pad = (tick, 0, 0, 0), child = render.Box(width = 1, height = 6, color = "#FFFFFF")))
+    return render.Stack(children = layers)
+
+def usage_block(label, s):
+    color = pace_color(s)
     return render.Column(children = [
         render.Row(
             cross_align = "center",
             children = [
                 render.Box(width = 9, height = 6, child = render.Text(label, font = FONT, color = "#FFFFFF")),
-                render.Stack(children = [
-                    render.Box(width = width, height = 4, color = "#262626"),
-                    render.Box(width = max(filled, 1) if p > 0 else 1, height = 4, color = bar_color(p) if p > 0 else "#262626"),
-                ]),
-                render.Box(width = 1, height = 6),
-                render.Text("%d%%" % int(math.round(p)), font = FONT, color = bar_color(p)),
+                bar(s, color),
+                render.Box(width = 2, height = 6),
+                render.Text("%d%%" % int(math.round(s["pct"])), font = FONT, color = color),
             ],
         ),
         render.Row(children = [
             render.Box(width = 9, height = 6),
-            render.Text("rst " + until(window), font = FONT, color = DIM),
+            render.Box(width = BAR_WIDTH + 2, height = 6, child = render.Row(
+                expanded = True,
+                main_align = "space_between",
+                children = [
+                    render.Text(fmt_left(s["left_s"]), font = FONT, color = DIM),
+                    render.Text(fmt_pace(s), font = FONT, color = color),
+                ],
+            )),
         ]),
     ])
 
 def render_usage(usage):
+    blocks = []
+    for label, field, length_s in WINDOWS:
+        s = window_stats(usage.get(field), length_s)
+        if s != None:
+            blocks.append(usage_block(label, s))
+
+    if not blocks:
+        return message("No usage", "data yet", "")
+
     return render.Root(
         max_age = 60,
-        child = render.Padding(
-            pad = (1, 0, 0, 0),
+        child = render.Box(
+            padding = 1,
             child = render.Column(
-                children = [
-                    render.Text("Claude", font = FONT, color = CLAUDE_ORANGE),
-                    usage_row("5h", usage.get("five_hour")),
-                    usage_row("7d", usage.get("seven_day")),
-                ],
+                expanded = True,
+                main_align = "space_evenly",
+                children = blocks,
             ),
         ),
     )
 
 def message(l1, l2, l3):
     return render.Root(
-        child = render.Padding(
-            pad = (1, 0, 0, 0),
-            child = render.Column(children = [
-                render.Text("Claude", font = FONT, color = CLAUDE_ORANGE),
-                render.Text(l1, font = FONT),
-                render.Text(l2, font = FONT),
-                render.Text(l3, font = FONT, color = DIM),
-            ]),
+        child = render.Box(
+            padding = 1,
+            child = render.Column(
+                expanded = True,
+                main_align = "center",
+                children = [
+                    render.Text(l1, font = FONT),
+                    render.Text(l2, font = FONT),
+                    render.Text(l3, font = FONT, color = DIM),
+                ],
+            ),
         ),
     )
 

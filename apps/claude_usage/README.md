@@ -2,10 +2,20 @@
 
 Shows your Claude Pro/Max **plan limits**, the same numbers `/usage` shows in Claude Code:
 
-- **5h:** current 5-hour session utilization, and time until it resets
-- **7d:** weekly utilization, and time until it resets
+- **5h:** the current 5-hour session (hidden when no session is active)
+- **7d:** the weekly limit
 
-Bars are green below 70%, yellow below 90% and red from 90%.
+Each row shows:
+
+- a bar of utilization, with a **white tick** where you would be if you used the window evenly from start to
+  reset (the pace line)
+- the percentage used
+- the time until the window resets
+- **pace:** percentage points ahead (`+24`, over-consuming) or behind (`-14`) the pace line
+
+Colors follow pace: **green** at or under pace (up to +5), **yellow** +5 to +15, **red** more than +15 over or 95%+
+used. Thresholds are `PACE_WARN` and `PACE_BAD` in `claude_usage.star`. Early in a window small amounts of use show as
+large pace numbers, since little of the window has elapsed.
 
 ## How it works
 
@@ -49,5 +59,5 @@ Don't run Claude Code with that config dir again: its own refresh would spend th
 ```sh
 mise run app:check      # pixlet check
 mise run app:preview    # render demo data to apps/claude_usage/preview.gif
-mise run app:serve      # live preview at http://localhost:8080 (demo data via ?demo=true)
+mise run app:serve      # live preview at http://localhost:8080 (add ?demo=true, and &demo_no_5h=true to hide 5h)
 ```
