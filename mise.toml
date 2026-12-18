@@ -1,0 +1,41 @@
+[tools]
+helm = "4.3.3"
+kubectl = "1.37.4"
+
+[env]
+KUBE_CONTEXT = "tronbyt"
+NAMESPACE = "env-tronbyt"
+RELEASE = "tronbyt"
+
+[tasks.lint]
+description = "Lint the tronbyt Helm chart"
+run = "helm lint charts/tronbyt -f values/env-tronbyt.yaml"
+
+[tasks.template]
+description = "Render the chart with env-tronbyt values"
+run = "helm template $RELEASE charts/tronbyt -n $NAMESPACE -f values/env-tronbyt.yaml"
+
+[tasks.diff]
+description = "Show what an upgrade would change (server-side dry run)"
+run = "helm upgrade $RELEASE charts/tronbyt --kube-context $KUBE_CONTEXT -n $NAMESPACE -f values/env-tronbyt.yaml --dry-run=server"
+
+[tasks.deploy]
+description = "Install/upgrade tronbyt into env-tronbyt (extra args are passed to helm, e.g. --set image.tag=2.7.1)"
+depends = ["lint"]
+run = "helm upgrade --install $RELEASE charts/tronbyt --kube-context $KUBE_CONTEXT -n $NAMESPACE -f values/env-tronbyt.yaml --wait --timeout 10m"
+
+[tasks.status]
+description = "Show release, pod and exposure (DNS) status"
+run = [
+  "helm status $RELEASE --kube-context $KUBE_CONTEXT -n $NAMESPACE",
+  "kubectl --context $KUBE_CONTEXT -n $NAMESPACE get pods,pvc,exposures.enzarb.dev -l app.kubernetes.io/instance=$RELEASE",
+  "kubectl --context $KUBE_CONTEXT -n $NAMESPACE get exposures.enzarb.dev $RELEASE -o jsonpath='{.status.hosts}{\"\\n\"}'",
+]
+
+[tasks.logs]
+description = "Tail server logs"
+run = "kubectl --context $KUBE_CONTEXT -n $NAMESPACE logs deploy/$RELEASE -f --tail=100"
+
+[tasks.restart]
+description = "Restart the server pod (e.g. after egress changes)"
+run = "kubectl --context $KUBE_CONTEXT -n $NAMESPACE rollout restart deploy/$RELEASE && kubectl --context $KUBE_CONTEXT -n $NAMESPACE rollout status deploy/$RELEASE --timeout 5m"
